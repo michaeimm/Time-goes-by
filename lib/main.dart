@@ -10,12 +10,11 @@ void main() async {
   WindowOptions windowOptions = const WindowOptions(
     backgroundColor: Colors.transparent,
     skipTaskbar: false,
-    titleBarStyle: TitleBarStyle.normal,
   );
-  windowManager.waitUntilReadyToShow(windowOptions, () async {
-    await windowManager.show();
-    await windowManager.focus();
-  });
+  await windowManager.waitUntilReadyToShow(windowOptions);
+  await windowManager.setAsFrameless();
+  await windowManager.show();
+  await windowManager.focus();
   runApp(ProviderScope(child: const MyApp()));
 }
 
@@ -28,8 +27,49 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Flutter Demo',
       theme: ThemeData(colorScheme: .fromSeed(seedColor: Colors.deepPurple)),
-      home: const Align(alignment: Alignment.centerRight, child: ClockWidget()),
+      home: const _ClockWindow(),
       debugShowCheckedModeBanner: false,
+    );
+  }
+}
+
+class _ClockWindow extends StatelessWidget {
+  const _ClockWindow();
+
+  Future<void> _showCloseMenu(
+    BuildContext context,
+    Offset globalPosition,
+  ) async {
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final position = overlay.globalToLocal(globalPosition);
+    final shouldClose = await showMenu<bool>(
+      context: context,
+      position: RelativeRect.fromSize(position & Size.zero, overlay.size),
+      items: const [PopupMenuItem(value: true, child: Text('關閉視窗'))],
+    );
+    if (shouldClose == true) {
+      await windowManager.close();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onSecondaryTapUp: (details) =>
+          _showCloseMenu(context, details.globalPosition),
+      child: Align(
+        alignment: Alignment.centerRight,
+        // The clock replaces the title bar as the window's drag area.
+        child: MouseRegion(
+          cursor: SystemMouseCursors.move,
+          hitTestBehavior: HitTestBehavior.deferToChild,
+          child: GestureDetector(
+            onPanDown: (_) => windowManager.startDragging(),
+            child: const ClockWidget(),
+          ),
+        ),
+      ),
     );
   }
 }
